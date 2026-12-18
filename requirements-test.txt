@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8,<10
+httpx>=0.28,<1
+moto[s3]==5.2.7
+PyYAML>=6,<7

@@ -21,6 +21,7 @@ import {
   simulate,
   fields,
 } from "./model";
+import { extract } from "./extract";
 import seed from "./deals.json";
 declare const SERVER: boolean;
 const money = (v: number) => "$" + v.toFixed(1) + "M";
@@ -66,7 +67,6 @@ function App() {
     [input, edit] = useState(""),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
-    [ai, enable] = useState(false),
     [hits, match] = useState<string[] | null>(null),
     [review, preview] = useState<Deal[]>([]),
     [models, change] = useState<Record<string, Params>>({});
@@ -75,7 +75,6 @@ function App() {
       api("deals")
         .then((r) => {
           setDeals(r.deals);
-          enable(r.ai);
         })
         .catch((e) => warn(String(e)));
   }, []);
@@ -185,7 +184,9 @@ function App() {
         select(0);
         show("");
       } else if (modal === "Extract statement") {
-        let result = await api("extract", { text: input });
+        let result = SERVER
+          ? await api("extract", { text: input })
+          : { deal: extract(input) };
         for (let i = 0; result.job && i < 90; i++) {
           await new Promise((r) => setTimeout(r, 1200));
           result = await api("jobs/" + result.job);
@@ -650,7 +651,7 @@ function App() {
             </>
           ) : (
             <>
-              {ai && (
+              {
                 <button
                   onClick={() =>
                     show(
@@ -662,10 +663,10 @@ function App() {
                   disabled={busy}
                 >
                   {modal === "Import deals"
-                    ? "Use Claude on pasted text"
+                    ? "Extract statement"
                     : "Return to CSV"}
                 </button>
-              )}
+              }
               {modal === "Import deals" ? (
                 <>
                   <p>
@@ -695,14 +696,39 @@ function App() {
                   />
                 </>
               ) : (
-                <p>
-                  Extraction sends pasted text to Anthropic. Use synthetic or
-                  authorized material. Include all fields in USD millions and
-                  growth in percent. Verify every number before saving.
-                </p>
+                <>
+                  <p>
+                    Paste a labeled summary in USD millions. Put company, sector
+                    and units on separate lines. Include annual FCF growth as a
+                    percentage and end with a note. Check all figures before
+                    saving.
+                  </p>
+                  <button
+                    onClick={() => {
+                      edit(`Synthetic confidential information memorandum
+Company: Aspen Devices
+Sector: Healthcare
+All financial figures are USD millions.
+Revenue 42. EBITDA 9. Unlevered free cash flow 6. Assumed annual free cash flow growth 11%. Asking enterprise value 72.
+Hospital supply contracts renew in June.`);
+                      preview([]);
+                      warn("");
+                    }}
+                    disabled={busy}
+                  >
+                    Load sample statement
+                  </button>
+                  <small>
+                    {SERVER
+                      ? "Processed by the local Python service."
+                      : "Runs entirely in your browser."}{" "}
+                    No API key required.
+                  </small>
+                </>
               )}
               <textarea
                 aria-label="Deal input"
+                rows={modal === "Import deals" ? 4 : 9}
                 value={input}
                 disabled={busy}
                 onChange={(e) => {
@@ -725,7 +751,7 @@ function App() {
                     ? "Add to pipeline"
                     : modal === "Import deals"
                       ? "Review rows"
-                      : "Send to Claude"}
+                      : "Extract locally"}
               </button>
               <p>
                 {SERVER

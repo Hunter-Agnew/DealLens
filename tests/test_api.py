@@ -1,5 +1,3 @@
-import json
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -11,7 +9,6 @@ import api
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("SQLITE_FILE", str(tmp_path / "test.sqlite"))
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("REDIS_URL", raising=False)
     with TestClient(api.app, base_url="http://localhost") as c:
         yield c
@@ -30,31 +27,39 @@ def test_add_and_rollback(client):
     )
 
 
-def test_extraction(client, monkeypatch):
-    import anthropic
-
-    row = api.DEMO[0]
+def test_extraction(client):
     url = "/api/extract"
-    assert client.post(url, json={"text": "abc"}).status_code == 503
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "mock")
-    monkeypatch.setenv("CLAUDE_MODEL", "mock")
-
-    def fake(**kw):
-        return SimpleNamespace(content=[SimpleNamespace(text=json.dumps(row))])
-
-    monkeypatch.setattr(
-        anthropic,
-        "Anthropic",
-        lambda **kw: SimpleNamespace(messages=SimpleNamespace(create=fake)),
+    text = (api.ROOT / "examples/statement.txt").read_text()
+    row = client.post(url, json={"text": text}).json()["deal"]
+    assert row["name"] == "Aspen Devices" and row["fcf"] == 6 and row["ask"] == 72
+    assert not any(
+        d["name"] == row["name"] for d in client.get("/api/deals").json()["deals"]
     )
-    assert client.post(url, json={"text": row["note"]}).json()["deal"] == row
-    assert client.post(url, json={"text": "No matching quote"}).status_code == 422
+    for bad in [
+        "",
+        text.replace("USD millions", "EUR millions"),
+        text.replace("Unlevered", "Levered"),
+        text.replace("Revenue 42.", "Revenue 42. Revenue 80."),
+        text.replace("11%", "11"),
+    ]:
+        assert client.post(url, json={"text": bad}).status_code == 422
     assert (
         client.post(
-            url, json={"text": "abc"}, headers={"Sec-Fetch-Site": "cross-site"}
+            url, json={"text": text}, headers={"Sec-Fetch-Site": "cross-site"}
         ).status_code
         == 403
     )
+
+
+def test_benchmark():
+    import json
+
+    from benchmark import evaluate
+
+    results = json.loads((api.ROOT / "docs/benchmark.json").read_text())
+    assert results["exact"] == evaluate(True)
+    assert results["trigram"] == evaluate(False)
+    assert results["trigram"]["invalid_accepted"] == results["trigram"]["wrong"] == 0
 
 
 def test_batch_screen():

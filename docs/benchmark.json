@@ -1,0 +1,16 @@
+{
+  "exact": {
+    "correct": 40,
+    "wrong": 0,
+    "abstained": 30,
+    "invalid_rejected": 30,
+    "invalid_accepted": 0
+  },
+  "trigram": {
+    "correct": 64,
+    "wrong": 0,
+    "abstained": 6,
+    "invalid_rejected": 30,
+    "invalid_accepted": 0
+  }
+}

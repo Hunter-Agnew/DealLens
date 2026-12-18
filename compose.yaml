@@ -3,8 +3,6 @@ x-common: &common
   environment:
     DATABASE_URL: postgresql://analyst:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/deals
     REDIS_URL: redis://queue:6379/0
-    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    CLAUDE_MODEL: ${CLAUDE_MODEL:-}
   depends_on:
     db:
       condition: service_healthy

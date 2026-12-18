@@ -26,7 +26,9 @@ def main():
             assert "5,000" in memo.value.path().read_text()
             for label in [
                 "Import deals",
-                "Load example",
+                "Extract statement",
+                "Load sample statement",
+                "Extract locally",
                 "Review rows",
                 "Add to pipeline",
             ]:

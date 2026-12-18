@@ -2,7 +2,7 @@
 
 **Which acquisition targets deserve a closer look, and which assumptions drive the result?**
 
-DealLens turns a small set of company financials into a ranked acquisition pipeline. Each target has a five-year discounted cash flow model, a sensitivity table, a reproducible Monte Carlo simulation and a downloadable screening memo. All eight built-in companies are fictional.
+DealLens turns a small set of company financials into a ranked acquisition pipeline. Each target has a five-year discounted cash flow model, a sensitivity table, a reproducible Monte Carlo simulation and a downloadable screening memo. All eight built-in companies are fictional. The dashboard and financial summary parser run offline without paid services, API keys or a cloud account.
 
 ![DealLens screening a fictional industrial services company](docs/dashboard.png)
 
@@ -21,7 +21,8 @@ cd ..
 1. Select Alder Fieldworks. The seller asks $84M. The base case estimates $99.3M of enterprise value from $6.8M of current unlevered free cash flow.
 2. Open **Sensitivity**. Check the bottom-left cell to see the effect of a higher discount rate and lower perpetual growth. Open **Cash flows** to see how much of the valuation depends on the terminal value.
 3. Sort by **Highest DCF gap**. Change a growth assumption and watch the ordering change. Bookmark candidates and export a **Memo** to capture that scenario.
-4. Import **examples/targets.csv**. Inspect the figures before accepting the batch. The offline build holds data in memory until reload. The API build saves accepted companies. Bookmarks and slider changes are session-only in both.
+4. Choose **Import deals → Extract statement → Load sample statement → Extract locally**. Compare the preview with the source. Accept it or close the dialog to discard it.
+5. To try the separate CSV workflow, reload the offline demo and import **examples/targets.csv**. Inspect the figures before accepting the batch. The offline build holds data in memory until reload. The API build saves accepted companies. Bookmarks and slider changes are session-only in both.
 
 ## Run the API locally
 
@@ -30,7 +31,7 @@ Use Python 3.12. Build the frontend first. The generated **web/index.html** expe
 ~~~sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt pytest httpx
+python -m pip install -r requirements-test.txt
 python -m pytest -q
 python screen.py examples/targets.csv
 python -m uvicorn api:app --host 127.0.0.1 --port 8000
@@ -49,16 +50,31 @@ docker compose up --build
 
 The API listens on localhost port 8000. PostgreSQL and Redis stay on the Compose network. To stop the stack while keeping imported records, run **docker compose down**. For repeatable startup, store a generated hex password as POSTGRES_PASSWORD in an untracked .env file.
 
-- **GET /api/deals** returns the pipeline and extraction availability.
+- **GET /api/deals** returns the pipeline.
 - **POST /api/deals** accepts 1–100 reviewed records. JSON requests are limited to 1 MiB. A duplicate company name rolls back the entire batch.
 - **POST /api/search** takes a JSON object with a text field. It ranks company, sector and note tokens via 512-dimensional hashed term counts and cosine similarity. PostgreSQL uses pgvector and SQLite uses NumPy. This is lexical matching. Hash collisions can occur and synonyms may be missed.
-- **POST /api/extract** processes pasted text with Claude. With REDIS_URL configured it returns a job ID for **GET /api/jobs/{id}**. Otherwise extraction runs inline.
+- **POST /api/extract** parses labeled summaries locally. With REDIS_URL configured it returns a job ID for **GET /api/jobs/{id}**. Otherwise extraction runs inline.
 
-### Optional Claude extraction
+## Local extraction benchmark
 
-Set ANTHROPIC_API_KEY and CLAUDE_MODEL to an authorized key and model ID in the server environment before startup. In Compose, set both for the API and worker via the supplied environment mapping. Choose **Import deals → Use Claude on pasted text**, paste **examples/statement.txt** and review the output. The app checks schema, numeric bounds and an exact source quote. A matching quote does not establish that every figure is correct. Review the numbers against the original before adding a target. No AI output goes directly into a saved valuation.
+The browser and Python implementations share a [label dictionary](web/labels.json). The parser reads amounts and percentages using explicit units. For unfamiliar field names it compares overlapping three-character sequences with examples for each field using the Sørensen–Dice coefficient. It requires a score of at least 0.79 and a lead of at least 0.12 over the next field. This is deterministic fuzzy matching. There is no generative model.
 
-Only the explicit extraction action transmits pasted text to Anthropic and may incur charges. Queued text passes through Redis. Task results expire after five minutes. Use synthetic data. This local demonstration lacks user authentication, tenant isolation, rate limiting and an audit trail. Do not expose the API publicly or store confidential deal material.
+| Method | Correct complete summaries / 70 valid | Valid declined | Wrong accepted | Invalid rejected / 30 |
+| --- | ---: | ---: | ---: | ---: |
+| Exact dictionary | 40 | 30 | 0 | 30 |
+| Dictionary + trigram matching | 64 | 6 | 0 | 30 |
+
+[Reproduce the benchmark](benchmark.py) with `python benchmark.py`. [Raw results](docs/benchmark.json) and [cross-language parity test](tests/test_parity.py) are included. Use Node 24 for the parity test. Each accepted result must match all eight fields.
+
+These are 100 generated regression cases with synthetic amounts and shuffled labels. Forty valid inputs use dictionary labels. Thirty use five variations repeated six times each. The six declined cases all use “Annual EBITDA value”. The 30 invalid inputs include duplicate and missing fields, incorrect units, missing percent signs and a different earnings metric. This small test measures format handling. It does not estimate accuracy on actual filings.
+
+Use [the sample statement](examples/statement.txt) as a template. Provide a single company, sector, USD millions declaration, five labeled financial metrics and a final note. Prefix notes containing numbers with `Note:`. PDFs, tables spanning multiple periods, currency conversion and unlabeled prose are outside scope. Review each figure before accepting it.
+
+## AWS concepts tested offline
+
+[The storage test](tests/test_storage.py) reads settings from a [CloudFormation reference template](infra/demo-bucket.yaml) and exercises S3 through boto3 and Moto with outbound sockets blocked. It verifies public-access settings, default AES-256 encryption configuration, object versioning and retrieval of an earlier revision. It uses dummy credentials and an in-memory service. No AWS upload command or provisioning step runs. The test does not validate live IAM, encryption at rest or CloudFormation deployment.
+
+Run `python -m pytest -q tests/test_storage.py` with the test dependencies installed. Keep the template as documentation. Manually provisioning it would create real resources.
 
 ## Inputs and model
 
@@ -77,10 +93,9 @@ The simulation starts from the same cash flow, samples independent annual growth
 ## Engineering and verification
 
 - React and TypeScript handle the dashboard. The valuation module in **web/model.ts** has no UI dependencies. **web/model.test.mjs** tests a closed-form perpetuity, spread constraints, simulation reproducibility and zero-volatility convergence.
-- FastAPI validates financials independently. **tests/test_api.py** covers batch rollback, lookup, mocked extraction and the pandas screen. Run tests only against a disposable database because they insert fixtures.
-- GitHub Actions builds both web bundles, runs the suites, checks Compose startup and uploads the offline HTML artifact. No application is automatically published.
-- **infra/demo-bucket.yaml** defines optional private, versioned AWS S3 storage. With an existing private bucket, scoped AWS credentials and the AWS CLI, set DEALLENS_BUCKET and run **sh infra/archive.sh** to archive the offline build by commit. No source documents or database are uploaded. AWS storage may incur charges. The template retains the bucket on deletion.
+- FastAPI validates financials independently. **tests/test_api.py** covers batch rollback, lookup, local extraction and the pandas screen. Run tests only against a disposable database because they insert fixtures.
+- GitHub Actions builds both web bundles, runs the suites, checks Compose startup and compares the rebuilt demo with the checked-in HTML. No application is automatically published.
 
 ## Design tradeoff
 
-Projects involving financial documents need a clear boundary between extraction and valuation. Here the analyst can inspect and reject the model response. Deterministic code handles all financial calculations. Comparing changing assumptions with the same random draws isolates the effect of the assumption change.
+An analyst can inspect and reject a proposed import before it affects a valuation. Deterministic calculations make it possible to reproduce a screen without retaining the source document or paying per request. Read [the security notes](SECURITY.md) before running the optional local service.
