@@ -1,0 +1,82 @@
+[
+  {
+    "name": "Alder Fieldworks",
+    "sector": "Industrial services",
+    "revenue": 48.2,
+    "ebitda": 10.6,
+    "fcf": 6.8,
+    "growth": 10,
+    "ask": 84,
+    "note": "Inspection and calibration contracts account for 71% of sales. The largest refinery customer contributes 19% of revenue and renews next year."
+  },
+  {
+    "name": "Cirrus Ledger",
+    "sector": "Software",
+    "revenue": 24.6,
+    "ebitda": 7.9,
+    "fcf": 5.4,
+    "growth": 16,
+    "ask": 92,
+    "note": "Subscription billing for regional insurers. Net retention reached 112%. Verify whether implementation fees were included in recurring revenue."
+  },
+  {
+    "name": "Marrow Health",
+    "sector": "Healthcare",
+    "revenue": 61.4,
+    "ebitda": 11.8,
+    "fcf": 7.2,
+    "growth": 8,
+    "ask": 94,
+    "note": "Outpatient rehabilitation network. Verify payer reimbursement terms and clinician turnover before underwriting new locations."
+  },
+  {
+    "name": "Northline Freight",
+    "sector": "Logistics",
+    "revenue": 83.5,
+    "ebitda": 12.1,
+    "fcf": 5.2,
+    "growth": 6,
+    "ask": 64,
+    "note": "Temperature-controlled routes for grocery distributors. Fleet replacement and diesel costs drive cash conversion risk."
+  },
+  {
+    "name": "Ember Grid",
+    "sector": "Industrial services",
+    "revenue": 37.9,
+    "ebitda": 8.4,
+    "fcf": 5.6,
+    "growth": 12,
+    "ask": 71,
+    "note": "Recurring maintenance for utility substations. Three municipal customers generate 44% of billings. Check renewal provisions."
+  },
+  {
+    "name": "Folio Signal",
+    "sector": "Software",
+    "revenue": 19.7,
+    "ebitda": 5.6,
+    "fcf": 4.1,
+    "growth": 18,
+    "ask": 77,
+    "note": "Data integrations for fund administrators. Annual subscriptions fund product development. Assess dependence on one cloud vendor."
+  },
+  {
+    "name": "Vale Diagnostics",
+    "sector": "Healthcare",
+    "revenue": 55.1,
+    "ebitda": 12.5,
+    "fcf": 7.9,
+    "growth": 9,
+    "ask": 99,
+    "note": "Regional testing labs. Equipment leases expire in two years. Reconcile lease payments with maintenance capital spending."
+  },
+  {
+    "name": "Tern Supply",
+    "sector": "Distribution",
+    "revenue": 72.4,
+    "ebitda": 9.6,
+    "fcf": 5.9,
+    "growth": 5,
+    "ask": 63,
+    "note": "Specialty fastener distributor. Seasonal inventory absorbs cash in spring. Test normalized working capital against monthly balances."
+  }
+]

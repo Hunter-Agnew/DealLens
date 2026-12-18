@@ -1,0 +1,43 @@
+x-common: &common
+  build: .
+  environment:
+    DATABASE_URL: postgresql://analyst:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/deals
+    REDIS_URL: redis://queue:6379/0
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    CLAUDE_MODEL: ${CLAUDE_MODEL:-}
+  depends_on:
+    db:
+      condition: service_healthy
+    queue:
+      condition: service_healthy
+services:
+  api:
+    <<: *common
+    ports:
+      - "127.0.0.1:8000:8000"
+  worker:
+    <<: *common
+    command: ["celery","-A","worker:app","worker","--concurrency=1","--loglevel=WARNING"]
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: deals
+      POSTGRES_USER: analyst
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - deals:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD","pg_isready","-U","analyst","-d","deals"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  queue:
+    image: redis:7-alpine
+    command: ["redis-server","--save","","--appendonly","no"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  deals:

@@ -1,0 +1,11 @@
+.env*
+*.sqlite*
+.venv/
+__pycache__/
+node_modules/
+.pytest_cache/
+.ruff_cache/
+web/index.html
+web/DealLens.html
+.DS_Store
+.git
