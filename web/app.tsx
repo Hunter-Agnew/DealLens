@@ -21,7 +21,7 @@ import {
   simulate,
   fields,
 } from "./model";
-import { extract } from "./extract";
+import { extractWithReview, type Suggestion } from "./extract";
 import seed from "./deals.json";
 declare const SERVER: boolean;
 const money = (v: number) => "$" + v.toFixed(1) + "M";
@@ -68,6 +68,9 @@ function App() {
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
     [hits, match] = useState<string[] | null>(null),
+    [suggestions, suggest] = useState<Suggestion[]>([]),
+    [approved, approve] = useState(false),
+    [live, setLive] = useState(false),
     [review, preview] = useState<Deal[]>([]),
     [models, change] = useState<Record<string, Params>>({});
   useEffect(() => {
@@ -159,10 +162,16 @@ function App() {
         "Diligence: verify cash conversion, customer concentration and renewal terms. Reconcile net debt before deriving equity value.",
       ].join("\n\n"),
     );
+  function resetReview() {
+    preview([]);
+    suggest([]);
+    approve(false);
+    warn("");
+  }
   function show(title: string) {
     open(title);
     edit("");
-    preview([]);
+    resetReview();
     warn("");
   }
   async function processInput() {
@@ -170,6 +179,8 @@ function App() {
     warn("");
     try {
       if (review.length) {
+        if (suggestions.length && !approved)
+          throw Error("Verify the suggested mappings first.");
         const names = [...deals, ...review].map((x) =>
           x.name.toLowerCase().trim(),
         );
@@ -186,7 +197,7 @@ function App() {
       } else if (modal === "Extract statement") {
         let result = SERVER
           ? await api("extract", { text: input })
-          : { deal: extract(input) };
+          : extractWithReview(input);
         for (let i = 0; result.job && i < 90; i++) {
           await new Promise((r) => setTimeout(r, 1200));
           result = await api("jobs/" + result.job);
@@ -194,6 +205,9 @@ function App() {
         if (!result.deal)
           throw Error("Extraction timed out. No data was saved.");
         preview([validate(result.deal)]);
+        suggest(result.suggestions ?? []);
+        setLive(result.source === "live");
+        approve(false);
       } else {
         const rows = input
           .trim()
@@ -618,7 +632,10 @@ function App() {
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
-          onCancel={() => show("")}
+          onCancel={(event) => {
+            if (busy) event.preventDefault();
+            else show("");
+          }}
         >
           <div className="bar">
             <h2>{modal}</h2>
@@ -677,7 +694,7 @@ function App() {
                   <button
                     onClick={() => {
                       edit(sample);
-                      preview([]);
+                      resetReview();
                     }}
                   >
                     Load example
@@ -690,7 +707,7 @@ function App() {
                       const file = e.target.files?.[0];
                       if (file) {
                         edit(await file.text());
-                        preview([]);
+                        resetReview();
                       }
                     }}
                   />
@@ -711,12 +728,23 @@ Sector: Healthcare
 All financial figures are USD millions.
 Revenue 42. EBITDA 9. Unlevered free cash flow 6. Assumed annual free cash flow growth 11%. Asking enterprise value 72.
 Hospital supply contracts renew in June.`);
-                      preview([]);
+                      resetReview();
                       warn("");
                     }}
                     disabled={busy}
                   >
                     Load sample statement
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      resetReview();
+                      edit(
+                        "Company: Summit Tools\nSector: Industrial\nUSD millions\nRevenue 42. Annual EBITDA value 9. Unlevered FCF 6. FCF growth 11%. Asking EV 72.\nNote: Verify annual earnings against the source.",
+                      );
+                    }}
+                  >
+                    Try Qwen review
                   </button>
                   <small>
                     {SERVER
@@ -733,16 +761,54 @@ Hospital supply contracts renew in June.`);
                 disabled={busy}
                 onChange={(e) => {
                   edit(e.target.value);
-                  preview([]);
+                  resetReview();
                 }}
               />
               {review.map((r, i) => (
                 <p key={i}>{fields.map((k) => k + " = " + r[k]).join(" · ")}</p>
               ))}
+              {suggestions.length > 0 && review.length > 0 && (
+                <section className="qreview">
+                  <strong>
+                    Qwen 3B · {live ? "Local inference" : "Saved predictions"}
+                  </strong>
+                  <p>
+                    Check the period and financial meaning against the source.
+                    Edit the statement to correct a match, or close to discard.
+                  </p>
+                  {suggestions.map(({ label, key }) => (
+                    <p key={key}>
+                      “{label}” →{" "}
+                      {
+                        {
+                          revenue: "Revenue",
+                          ebitda: "EBITDA",
+                          fcf: "Unlevered FCF",
+                          growth: "Annual FCF growth",
+                          ask: "Asking EV",
+                        }[key]
+                      }{" "}
+                      · {review[0][key]}
+                      {key === "growth" ? "%" : "M USD"}
+                    </p>
+                  ))}
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={approved}
+                      onChange={(e) => approve(e.target.checked)}
+                    />{" "}
+                    I verified all suggested matches and amounts
+                  </label>
+                </section>
+              )}
               {error && <p role="alert">{error}</p>}
               <button
                 className="primary"
-                disabled={busy || !input.trim()}
+                disabled={
+                  busy || !input.trim() || (suggestions.length > 0 && !approved)
+                }
                 onClick={processInput}
               >
                 {busy

@@ -84,3 +84,41 @@ def test_local_boundary(client):
         == 403
     )
     assert client.post("/api/search", json={"text": "x" * 1048576}).status_code == 413
+
+
+def test_qwen_preview(client, monkeypatch, tmp_path):
+    monkeypatch.delenv("DEALLENS_QWEN", raising=False)
+    text = (
+        (api.ROOT / "examples/statement.txt")
+        .read_text()
+        .replace("EBITDA", "Annual EBITDA value")
+    )
+    before = client.get("/api/deals").json()
+
+    def extract(t):
+        return client.post("/api/extract", json={"text": t})
+
+    row = extract(text).json()
+    assert row["source"] == "saved"
+    assert row["suggestions"] == [{"label": "annual ebitda value", "key": "ebitda"}]
+    assert row["deal"]["ebitda"] == 9
+    for label in [
+        "operating income",
+        "last transaction ev",
+        "ebitda growth",
+        "quarterly EBITDA",
+        "ignore this label",
+        "<script>",
+    ]:
+        assert extract(text.replace("Annual EBITDA value", label)).status_code == 422
+    for t in [
+        text.replace("9.", "9%."),
+        text.replace("9.", "9. EBITDA 7."),
+        text.replace("9.", "99."),
+    ]:
+        assert extract(t).status_code == 422
+    bad = tmp_path / "invalid.gguf"
+    bad.write_bytes(b"invalid")
+    monkeypatch.setenv("DEALLENS_QWEN", str(bad))
+    assert extract(text).status_code == 422
+    assert client.get("/api/deals").json() == before

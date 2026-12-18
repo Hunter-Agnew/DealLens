@@ -7,6 +7,9 @@ from pathlib import Path
 LABELS = json.loads((Path(__file__).parent / "web/labels.json").read_text())
 
 
+REVIEW = json.loads((Path(__file__).parent / "web/review.json").read_text())
+
+
 def grams(label):
     padded = "  " + label + "  "
     return {padded[i : i + 3] for i in range(len(padded) - 2)}
@@ -14,7 +17,7 @@ def grams(label):
 
 def classify(label, exact=False):
     # Never infer a different leverage basis, period, or metric from a near match.
-    if re.search(
+    if label in REVIEW["blocked"] or re.search(
         r"\b(levered|monthly|quarterly|gross|margin|debt|equity|prior|projected|forecast|multiple|normalized|percent|decline|ebitd|ebit|ebita|adjustments|after|before|excluding|including)\b",
         label,
     ):
@@ -33,7 +36,7 @@ def classify(label, exact=False):
     return first
 
 
-def parse(text, exact=False):
+def parse(text, exact=False, *, label_fallback=None):
     if len(text) > 20000:
         raise ValueError("Statement too long")
     lines = [line.strip() for line in text.splitlines() if line.strip()]
@@ -62,7 +65,15 @@ def parse(text, exact=False):
         )
         if not m:
             raise ValueError("Expected a labeled amount")
-        key = classify(" ".join(m[1].lower().split()), exact)
+        label = " ".join(m[1].lower().split())
+        try:
+            key = classify(label, exact)
+        except ValueError as exc:
+            if label_fallback is None or str(exc) != "Unrecognized or ambiguous label":
+                raise
+            key = label_fallback(label)
+            if key not in LABELS:
+                raise ValueError("Declined unfamiliar label") from exc
         if (
             key in row
             or (key == "growth") != bool(m[3])

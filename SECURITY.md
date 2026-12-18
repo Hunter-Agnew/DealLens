@@ -9,3 +9,9 @@ Offline extraction runs inside the browser. The API version sends the pasted sum
 The S3 test uses a local emulator, dummy credentials and blocked outbound sockets. The CloudFormation example is a reference only. No cloud credentials are required.
 
 Keep keys outside version control. Use a synthetic reproducer and omit private documents or secrets when reporting a problem. If you discover exposed credentials, revoke them before sharing details.
+
+## Model-assisted review
+
+The offline demo reads bundled synthetic predictions without network access. Optional live inference accepts a local file path from the operator only. The loader checks the pinned SHA-256 before loading the GGUF file. Keep that file in a trusted, private directory. Do not accept uploads or point the runtime at a shared writable path.
+
+The model receives a single normalized ASCII label of at most 80 characters. The parser limits each statement to five suggestions and validates the resulting category, units, duplicates and financial ranges. A valid category can still have the wrong accounting meaning. Check the original source before saving. Extraction never writes a deal. Approval is a UI safeguard. The local bulk import API accepts validated rows directly and has no user authentication or approval attestation.

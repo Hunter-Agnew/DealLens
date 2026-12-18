@@ -490,3 +490,15 @@ section {
   color: #086b60;
   font: 600 12px Arial;
 }
+.qreview {
+  background: #fff5dc;
+  border-left: 4px solid #a66603;
+  padding: 14px;
+  margin: 14px 0;
+  color: #43300f;
+  overflow-wrap: anywhere;
+}
+.qreview label {
+  cursor: pointer;
+  font-weight: 600;
+}

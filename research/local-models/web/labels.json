@@ -1,0 +1,29 @@
+{
+  "revenue": [
+    "revenue",
+    "total revenue",
+    "sales",
+    "net sales",
+    "annual revenue"
+  ],
+  "ebitda": ["ebitda", "adjusted ebitda", "annual ebitda"],
+  "fcf": [
+    "unlevered free cash flow",
+    "unlevered fcf",
+    "ufcf",
+    "unlevered cash flow"
+  ],
+  "growth": [
+    "assumed annual free cash flow growth",
+    "annual fcf growth",
+    "fcf growth",
+    "ufcf growth",
+    "free cash flow growth"
+  ],
+  "ask": [
+    "asking enterprise value",
+    "asking ev",
+    "seller asking ev",
+    "enterprise value ask"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "Qwen2.5-0.5B": {
+    "model": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+    "file": {
+      "rfilename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "blobId": "a0ee18ee2bcb22c2b6c95360b292c2c40a2d7a03",
+      "size": 491400032,
+      "lfs": {
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "size": 491400032,
+        "pointerSize": 134
+      }
+    }
+  },
+  "SmolLM2-1.7B": {
+    "model": "bartowski/SmolLM2-1.7B-Instruct-GGUF",
+    "revision": "1f03464768bfcc0319fc50da8ff5fb20b6417ba2",
+    "file": {
+      "rfilename": "SmolLM2-1.7B-Instruct-Q4_K_M.gguf",
+      "blobId": "92b9da0cb137f5a70eee2f50be92f3831dc5f7e6",
+      "size": 1055609824,
+      "lfs": {
+        "sha256": "77665ea4815999596525c636fbeb56ba8b080b46ae85efef4f0d986a139834d7",
+        "size": 1055609824,
+        "pointerSize": 135
+      }
+    }
+  },
+  "Qwen2.5-1.5B": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "file": {
+      "rfilename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "blobId": "eca68f83004d8b86fa1742ee507ddee8f4b2abce",
+      "size": 1117320736,
+      "lfs": {
+        "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+        "size": 1117320736,
+        "pointerSize": 135
+      }
+    }
+  },
+  "Qwen2.5-3B": {
+    "model": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+    "revision": "7dabda4d13d513e3e842b20f0d435c732f172cbe",
+    "file": {
+      "rfilename": "qwen2.5-3b-instruct-q4_k_m.gguf",
+      "blobId": "01230798622073dd9fd68ed22ee1a81ddbb00892",
+      "size": 2104932768,
+      "lfs": {
+        "sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d",
+        "size": 2104932768,
+        "pointerSize": 135
+      }
+    }
+  }
+}

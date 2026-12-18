@@ -9,3 +9,7 @@ web/index.html
 web/DealLens.html
 .DS_Store
 .git
+
+*.gguf
+research/
+experiments/

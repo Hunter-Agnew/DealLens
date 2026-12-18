@@ -6,6 +6,8 @@ DealLens turns a small set of company financials into a ranked acquisition pipel
 
 ![DealLens screening a fictional industrial services company](docs/dashboard.png)
 
+[Try the Qwen review workflow and inspect the 1,000-document benchmark](#qwen-review-and-the-1000-document-benchmark)
+
 ## Try a two-minute screen
 
 [Download DealLens.html](https://github.com/Hunter-Agnew/DealLens/raw/refs/heads/main/DealLens.html) and open it in a browser. No installation, sign-in, model key or network connection is required. To build it from source with Node 24, run the commands below and open **web/DealLens.html**.
@@ -23,6 +25,44 @@ cd ..
 3. Sort by **Highest DCF gap**. Change a growth assumption and watch the ordering change. Bookmark candidates and export a **Memo** to capture that scenario.
 4. Choose **Import deals → Extract statement → Load sample statement → Extract locally**. Compare the preview with the source. Accept it or close the dialog to discard it.
 5. To try the separate CSV workflow, reload the offline demo and import **examples/targets.csv**. Inspect the figures before accepting the batch. The offline build holds data in memory until reload. The API build saves accepted companies. Bookmarks and slider changes are session-only in both.
+
+## Qwen review and the 1,000-document benchmark
+
+[Open the experiment](research/local-models/) · [Download the interactive report](https://github.com/Hunter-Agnew/DealLens/raw/refs/heads/main/research/local-models/DealLens-1000.html) · [Inspect the test cases](research/local-models/cases.json)
+
+**Try it offline.** Choose **Import deals → Extract statement → Try Qwen review → Extract locally**. Look for “Annual EBITDA value” in the source. The preview shows the proposed metric and its $9M amount. Verify the match to enable **Add to pipeline**. Editing the source resets approval. Close the dialog to discard the draft.
+
+The parser reads the numbers. If fuzzy matching cannot identify a label, Qwen2.5-3B-Instruct can suggest a field for review. The browser and default Python service use [saved predictions](web/review.json) from a local run. An unseen label outside the parser and saved vocabulary stays unresolved. No model download is needed for the demo.
+
+### What the model added
+
+I generated 1,000 structured summaries across 12 sectors, including 300 that should be rejected. Each model classified 188 distinct labels once. The parser reused those mappings across documents. A correct record matches all eight fields.
+
+| Method | Correct / 700 valid | Declined / 700 valid | Accepted / 300 invalid |
+| --- | ---: | ---: | ---: |
+| Exact dictionary | 200 | 500 | 0 |
+| Fuzzy matching | 371 | 329 | 0 |
+| Fuzzy + Qwen 0.5B | 514 | 186 | 42 |
+| Fuzzy + SmolLM2 1.7B | 386 | 314 | 6 |
+| Fuzzy + Qwen 1.5B | 544 | 156 | 60 |
+| **Fuzzy + Qwen 3B** | **638** | **62** | **18** |
+| Agreement among the three larger hybrids | 386 | 314 | 0 |
+
+Qwen 3B proposed **285 additional records**. Of those, 267 matched the complete source and 18 confused a related financial measure with the requested one. For example, operating income became EBITDA. This is why the user must check the mapping before importing a suggestion.
+
+After scoring, I blocked the three observed substitutions in the app. The [regression test](tests/test_parity.py) compares the browser and Python paths on the same cases. Its results reflect tuning on these examples. The table preserves the original experiment. Repeated labels, synthetic amounts and a fixed format limit generalization.
+
+In a separate full-document pilot, each model generated JSON from the same 20 summaries. Qwen 3B matched 12 of 14 valid records and accepted five of six invalid ones. The [raw generations](research/local-models/results/) include all 80 attempts.
+
+### Optional live CPU inference
+
+Use the Python environment below. Install the optional runtime with `python -m pip install llama-cpp-python==0.3.38`. Place the [pinned Q4_K_M weights](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/blob/7dabda4d13d513e3e842b20f0d435c732f172cbe/qwen2.5-3b-instruct-q4_k_m.gguf) outside the repository. Review the model license before use. Start the server with the following command.
+
+~~~sh
+DEALLENS_QWEN=/absolute/path/to/qwen2.5-3b-instruct-q4_k_m.gguf python -m uvicorn api:app --host 127.0.0.1 --port 8000
+~~~
+
+The first unresolved label loads the verified model. Only normalized label text is passed to inference. The runtime is optional and runs without an API key. Use the single-process API for live testing. The supplied Compose stack uses saved predictions.
 
 ## Run the API locally
 
@@ -57,7 +97,7 @@ The API listens on localhost port 8000. PostgreSQL and Redis stay on the Compose
 
 ## Local extraction benchmark
 
-The browser and Python implementations share a [label dictionary](web/labels.json). The parser reads amounts and percentages using explicit units. For unfamiliar field names it compares overlapping three-character sequences with examples for each field using the Sørensen–Dice coefficient. It requires a score of at least 0.79 and a lead of at least 0.12 over the next field. This is deterministic fuzzy matching. There is no generative model.
+The browser and Python implementations share a [label dictionary](web/labels.json). The parser reads amounts and percentages using explicit units. For unfamiliar field names it compares overlapping three-character sequences with examples for each field using the Sørensen–Dice coefficient. It requires a score of at least 0.79 and a lead of at least 0.12 over the next field. This original 100-case baseline runs deterministic matching alone, before the optional review step.
 
 | Method | Correct complete summaries / 70 valid | Valid declined | Wrong accepted | Invalid rejected / 30 |
 | --- | ---: | ---: | ---: | ---: |

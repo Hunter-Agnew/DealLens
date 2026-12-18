@@ -42,6 +42,29 @@ def main():
             ]:
                 page.get_by_text(label, exact=True).click()
             page.locator("h2", has_text="Aspen Devices").wait_for()
+            page.reload()
+            for label in [
+                "Import deals",
+                "Extract statement",
+                "Try Qwen review",
+                "Extract locally",
+            ]:
+                page.get_by_text(label, exact=True).click()
+            add = page.get_by_text("Add to pipeline", exact=True)
+            confirm = page.get_by_role(
+                "checkbox", name="I verified all suggested matches and amounts"
+            )
+            assert add.is_disabled()
+            confirm.check()
+            assert add.is_enabled()
+            field = page.get_by_label("Deal input")
+            field.fill(field.input_value().replace("value 9", "value 8"))
+            page.get_by_text("Extract locally", exact=True).click()
+            assert add.is_disabled() and not confirm.is_checked()
+            assert "8M USD" in page.locator(".qreview").inner_text()
+            confirm.check()
+            add.click()
+            page.locator("h2", has_text="Summit Tools").wait_for()
             page.close()
         browser.close()
 

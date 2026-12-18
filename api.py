@@ -14,7 +14,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from extractor import parse
+from extractor import REVIEW, parse
 
 ROOT = Path(__file__).parent
 PG = os.getenv("DATABASE_URL")
@@ -192,8 +192,32 @@ def search(q: Text):
 
 
 def safe_extract(text):
+    mappings = []
+    live = bool(os.getenv("DEALLENS_QWEN"))
+
+    def suggest(label):
+        if len(mappings) >= 5:
+            raise ValueError("Too many labels")
+        if live:
+            from review_model import predict
+
+            key = predict(label)
+        else:
+            key = REVIEW["predictions"].get(label)
+        mappings.append({"label": label, "key": key})
+        return key
+
     try:
-        return {"deal": Deal.model_validate(parse(text)).model_dump()}
+        row = Deal.model_validate(parse(text, label_fallback=suggest)).model_dump()
+        if mappings:
+            return {
+                "deal": row,
+                "suggestions": mappings,
+                "source": "live" if live else "saved",
+            }
+        return {"deal": row}
+    except RuntimeError:
+        return {"error": "Local model unavailable. Verify the model file and runtime."}
     except ValueError:
         return {
             "error": "Check the sample layout, unique labels, USD millions and growth percentage."

@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DealLens • Local extraction benchmark</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#152f32;font:16px/1.5 system-ui,sans-serif}main,header>div{max-width:1080px;margin:auto;padding:34px 5%}header{background:#0f3338;color:#f6fcf8}header p{color:#d2e7e1;max-width:680px}b,small,th{font-size:12px;letter-spacing:.07em;text-transform:uppercase}b{color:#95e5c3}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.08;margin:18px 0}h1{font-size:clamp(36px,5vw,62px)}h2{font-size:31px;margin-top:36px}section{background:white;border:1px solid #dae1da;border-radius:12px;padding:20px;margin-bottom:18px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}td,th{text-align:right;padding:10px 7px;border-bottom:1px solid #e5e9e5}td:first-child,th:first-child{text-align:left}td:nth-child(2){background:linear-gradient(90deg,#d0f0e2 var(--pct),transparent 0);font-weight:650}td:last-child{color:#ad4222}th{color:#496367}select,button,input{font:inherit;max-width:100%;border:1px solid #b6c6c1;border-radius:6px;padding:8px;color:inherit;background:white}button{cursor:pointer}button:hover{background:#daf5df}.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}summary{cursor:pointer;padding:10px 0}details{border-top:1px solid #e0e7e4}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7f6;padding:12px;font:13px/1.5 monospace;margin:4px 0}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#lead{border-left:4px solid #158065;font-size:18px}#nav{margin:12px 0}p{max-width:78ch}small{color:#526462}
+@media(max-width:650px){section{padding:12px}td,th{font-size:11px;padding:8px 3px;letter-spacing:0;overflow-wrap:anywhere}td:first-child{max-width:101px}th{font-size:10px}.pair{display:block}main{padding:15px 3%}h2{font-size:26px}}
+</style>
+<header><div><b>DealLens &nbsp; / &nbsp; Research notebook &nbsp; 02</b><h1>Can a local model read<br>the unfamiliar labels?</h1><p>1,000 synthetic summaries across 12 sectors. Four CPU models. The key tradeoff is how many additional records we can extract without accepting misleading figures.</p></div></header>
+<main><section id="lead"></section>
+<h2>01 &nbsp; Rules first</h2>
+<p>700 valid summaries and 300 deliberate failures. Each hybrid asks its model only about labels the fuzzy matcher cannot resolve. The parser reads every amount. Unanimous accepts a record when all three larger hybrids agree.</p>
+<section id="hybrids"></section>
+<p>Correct means all eight fields match. Wrong and declined refer to valid documents. False accepts are invalid documents that passed validation. Each model classified 188 unique labels once. The two parser experiments reuse these predictions across all 1,000 cases.</p>
+<section><small>Review queue · Qwen 3B</small><p>Keep the 371 fuzzy matches and send the 285 extra Qwen 3B suggestions for review. Of those, 267 matched the complete record and 18 used a different financial metric. The remaining 344 documents still need manual handling.</p><p>Each substitution appeared six times. Select a label to inspect the false accepts.</p><div class="controls"><button data-term="operating income">Operating income → EBITDA</button><button data-term="ebitda growth">EBITDA growth → FCF growth</button><button data-term="last transaction ev">Last transaction EV → asking EV</button></div></section>
+<h2>02 &nbsp; Where coverage changes</h2><section id="groups"></section>
+<p>Valid documents include 200 familiar cases, 150 typing errors, 200 single substitutions and 150 with multiple synonyms. The invalid set contains 150 related metrics and 30 each with a missing field, duplicate, wrong currency, missing percent sign or impossible cash conversion.</p>
+<p>The parser blocks “before” even in the expanded name of EBITDA. That rule alone excludes 23 valid summaries, leaving at most 677 recoverable through these parser paths.</p><h2>03 &nbsp; Model as primary label reader</h2>
+<p>Here the model maps even familiar labels. The same checks on blocked terms, units, duplicates and cash conversion still apply.</p><section id="mapper"></section>
+<h2>04 &nbsp; Full-document pilot</h2><p>Each model independently generated JSON from the same 14 valid and 6 invalid summaries. This small sample checks for copying errors. It cannot establish a reliable ranking.</p><section id="full"></section>
+<p id="numeric"></p>
+<h2>05 &nbsp; Inspect a decision</h2><section>
+<div class="controls"><select id="method" aria-label="Method"></select><select id="group" aria-label="Group"><option value="">All groups</option></select><select id="status" aria-label="Outcome"><option value="">All outcomes</option></select><input type="search" placeholder="Find text or #ID" aria-label="Search" id="find" size="16"></div>
+<div id="nav"></div><div id="rows"></div><button id="more">Show more</button></section>
+<p><small>Scope</small><br>Seed 48310 · Q4_K_M · llama.cpp on CPU · greedy decoding · no paid API. Labels and layouts repeat. Turnover and target enterprise value have fixed meanings in this dataset. Real documents can be more ambiguous. These results cover structured text only, with no PDF layout or OCR evaluation.</p></main>
+<script>
+const d=/*DATA*/, $=id=>document.getElementById(id), s=d.summary,keys=Object.keys(s),hy=keys.filter(k=>k.startsWith('Hybrid')),full=keys.filter(k=>k.startsWith('Full')),best=hy.slice().sort((a,b)=>s[b].correct-s[a].correct)[0],short=k=>k.replace(/^(Hybrid|Mapper|Full) /,'')
+const tab=(id,headers,rows,total)=>{$(id).innerHTML='<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr style="--pct:'+100*row[1]/total+'%">'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function scores(id,list,n){tab(id,['Method','Correct','Wrong','Declined','False accepts'],list.map(k=>[short(k),...['correct','wrong','declined','unsafe'].map(x=>s[k][x]||0)]),n)}
+scores('hybrids',['Exact','Fuzzy',...hy,'Unanimous'],700)
+scores('mapper',keys.filter(k=>k.startsWith('Mapper')),700)
+scores('full',full,14)
+$('lead').textContent=short(best)+' recovered '+(s[best].correct-s.Fuzzy.correct)+' more valid records than fuzzy matching alone and accepted '+(s[best].unsafe||0)+' invalid records. Requiring agreement returned '+s.Unanimous.correct+' correct records with '+(s.Unanimous.unsafe||0)+' false accepts.'
+$('numeric').textContent='Valid pilot records returned with at least one changed number — '+full.map(k=>short(k)+' ('+s[k].numeric_errors+')').join(', ')+'. Text differences also count as errors.'
+tab('groups',['Method','Standard','Typo','One new','Many new'],['Fuzzy',...hy,'Unanimous'].map(k=>[short(k),...['standard','typo','one synonym','many synonyms'].map(g=>d.cases.filter(c=>c.group===g&&c.scores[k].status==='correct').length)]),200)
+const names={correct:'Correct',wrong:'Wrong',declined:'Declined',unsafe:'False accept',rejected:'Rejected'}
+keys.forEach(k=>$('method').add(new Option(k,k)))
+$('method').value=best
+for(const g of new Set(d.cases.map(c=>c.group)))$('group').add(new Option(g,g))
+Object.entries(names).forEach(([k,v])=>$('status').add(new Option(v,k)))
+let limit=15
+function element(parent,tag,t){const e=document.createElement(tag);e.textContent=t;parent.append(e);return e}
+function draw(){
+const k=$('method').value,g=$('group').value,st=$('status').value,q=$('find').value.toLowerCase(),m=d.models[short(k)]
+const list=d.cases.filter(c=>c.scores[k]&&(!g||c.group===g)&&(!st||c.scores[k].status===st)&&(q.startsWith('#')?q==='#'+c.id:c.text.toLowerCase().includes(q)))
+$('nav').textContent=list.length+' matching records'
+$('rows').replaceChildren()
+for(const c of list.slice(0,limit)){
+const a=c.scores[k],item=element($('rows'),'details','')
+element(item,'summary','#'+c.id+' · '+c.group+' · '+names[a.status])
+element(item,'pre',c.text)
+const box=element(item,'div','');box.className='pair'
+for(const [t,v] of [['Expected',c.truth],['Returned',a.output]]){
+const side=element(box,'div','');element(side,'small',t);element(side,'pre',v?JSON.stringify(v,null,2):'Reject')
+}
+if(a.calls)element(item,'pre',a.calls.map(l=>l+' → '+m.labels[l]).join('\n')||'No model lookup')
+if(k.startsWith('Full'))element(item,'pre',m.full[c.id])
+}
+$('more').hidden=limit>=list.length
+}
+document.querySelectorAll('select,input').forEach(e=>e.oninput=()=>{limit=15;draw()})
+$('more').onclick=()=>{limit+=25;draw()};draw()
+document.querySelectorAll('[data-term]').forEach(e=>e.onclick=()=>{$('method').value='Hybrid Qwen2.5-3B';$('group').value='';$('status').value='unsafe';$('find').value=e.dataset.term;limit=15;draw();$('method').scrollIntoView({block:'center'})})
+</script></html>

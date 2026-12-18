@@ -1,3 +1,4 @@
+import cache from "./review.json" with { type: "json" };
 import labels from "./labels.json" with { type: "json" };
 import { type Deal, validate } from "./model.ts";
 
@@ -7,8 +8,10 @@ function grams(label: string) {
     Array.from({ length: s.length - 2 }, (_, i) => s.slice(i, i + 3)),
   );
 }
-function classify(label: string) {
+export type Suggestion = { label: string; key: keyof typeof labels };
+function classify(label: string, suggestions?: Suggestion[]) {
   if (
+    cache.blocked.includes(label) ||
     /\b(levered|monthly|quarterly|gross|margin|debt|equity|prior|projected|forecast|multiple|normalized|percent|decline|ebitd|ebit|ebita|adjustments|after|before|excluding|including)\b/.test(
       label,
     )
@@ -29,11 +32,21 @@ function classify(label: string) {
       ),
     }))
     .sort((a, b) => b.score - a.score);
-  if (scores[0].score < 0.79 || scores[0].score - scores[1].score < 0.12)
-    throw Error("Unrecognized or ambiguous label: " + label);
+  if (scores[0].score < 0.79 || scores[0].score - scores[1].score < 0.12) {
+    const predictions: Record<string, string> = cache.predictions;
+    const key = predictions[label] as keyof typeof labels;
+    if (
+      !suggestions ||
+      !Object.hasOwn(predictions, label) ||
+      !Object.hasOwn(labels, key)
+    )
+      throw Error("Unrecognized or ambiguous label: " + label);
+    suggestions.push({ label, key });
+    return key;
+  }
   return scores[0].key;
 }
-export function extract(text: string) {
+export function extract(text: string, suggestions?: Suggestion[]) {
   if (text.length > 20000) throw Error("Maximum 20,000 characters.");
   const lines = text
     .split(/\r?\n/)
@@ -65,7 +78,10 @@ export function extract(text: string) {
       .trim()
       .match(/^([a-zA-Z ]{1,80}?)[ :=]+\$?(-?\d+(?:\.\d+)?)(%?)$/);
     if (!m) throw Error("Expected a labeled amount.");
-    const key = classify(m[1].trim().toLowerCase().replace(/ +/g, " "));
+    const key = classify(
+      m[1].trim().toLowerCase().replace(/ +/g, " "),
+      suggestions,
+    );
     if (
       key in result ||
       (key === "growth") !== !!m[3] ||
@@ -80,4 +96,9 @@ export function extract(text: string) {
     note: note.replace(/^Note:/, "").trim(),
     ...result,
   } as Deal);
+}
+
+export function extractWithReview(text: string) {
+  const suggestions: Suggestion[] = [];
+  return { deal: extract(text, suggestions), suggestions, source: "saved" };
 }

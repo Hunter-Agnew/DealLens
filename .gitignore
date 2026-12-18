@@ -8,3 +8,8 @@ node_modules/
 web/index.html
 web/DealLens.html
 .DS_Store
+
+*.gguf
+*.gguf.part
+research/local-models/results/*.lock
+research/local-models/scores.json
