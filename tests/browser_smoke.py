@@ -29,6 +29,14 @@ def main():
                 "Extract statement",
                 "Load sample statement",
                 "Extract locally",
+                "Add to pipeline",
+            ]:
+                page.get_by_text(label, exact=True).click()
+            page.locator("h2", has_text="Aspen Devices").wait_for()
+            page.reload()
+            for label in [
+                "Import deals",
+                "Load example",
                 "Review rows",
                 "Add to pipeline",
             ]:
