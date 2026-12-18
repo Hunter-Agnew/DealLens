@@ -1,30 +1,29 @@
 # DealLens
 
-**Which acquisition targets deserve a closer look, and which assumptions drive the result?**
+**Which companies are worth a closer look at the seller’s asking price?**
 
-DealLens turns a small set of company financials into a ranked acquisition pipeline. Each target has a five-year discounted cash flow model, a sensitivity table, a reproducible Monte Carlo simulation and a downloadable screening memo. All eight built-in companies are fictional. The dashboard and financial summary parser run offline without paid services, API keys or a cloud account.
+I built an interactive dashboard that compares eight fictional companies. You can change a company’s expected growth, see how its estimated value changes and export a summary of your assumptions.
 
-![DealLens screening a fictional industrial services company](docs/dashboard.png)
+Take Alder Fieldworks. The seller wants **$84 million**. The model estimates **$99.3 million** under the starting assumptions. How much would growth have to slow before that difference disappeared?
 
-[Try the Qwen review workflow and inspect the 1,000-document benchmark](#qwen-review-and-the-1000-document-benchmark)
+[Download the offline demo](https://github.com/Hunter-Agnew/DealLens/raw/refs/heads/main/DealLens.html) · [View the dashboard](docs/dashboard.png) · [See how I tested AI-assisted imports](#qwen-review-and-the-1000-document-benchmark)
+
+![DealLens dashboard showing a fictional company’s asking price, estimated value and cash flows](docs/dashboard.png)
 
 ## Try a two-minute screen
 
-[Download DealLens.html](https://github.com/Hunter-Agnew/DealLens/raw/refs/heads/main/DealLens.html) and open it in a browser. No installation, sign-in, model key or network connection is required. To build it from source with Node 24, run the commands below and open **web/DealLens.html**.
+Open the downloaded HTML file in a browser. The demo runs offline without an account or installation.
 
-~~~sh
-cd web
-npm ci
-npm run build
-npm test
-cd ..
-~~~
+1. Select **Alder Fieldworks** and lower the growth estimate. Watch what happens to the gap between the estimated value and the asking price.
+2. Open **Sensitivity** to see how different assumptions affect the result. Open **Cash flows** to see how much of the estimate depends on cash flows beyond the first five years.
+3. Sort by **Highest DCF gap** to compare the companies. Bookmark a candidate and export a **Memo** to share the scenario.
 
-1. Select Alder Fieldworks. The seller asks $84M. The base case estimates $99.3M of enterprise value from $6.8M of current unlevered free cash flow.
-2. Open **Sensitivity**. Check the bottom-left cell to see the effect of a higher discount rate and lower perpetual growth. Open **Cash flows** to see how much of the valuation depends on the terminal value.
-3. Sort by **Highest DCF gap**. Change a growth assumption and watch the ordering change. Bookmark candidates and export a **Memo** to capture that scenario.
-4. Choose **Import deals → Extract statement → Load sample statement → Extract locally**. Compare the preview with the source. Accept it or close the dialog to discard it.
-5. To try the separate CSV workflow, reload the offline demo and import **examples/targets.csv**. Inspect the figures before accepting the batch. The offline build holds data in memory until reload. The API build saves accepted companies. Bookmarks and slider changes are session-only in both.
+## Import a financial summary
+
+When two reports use different names for the same figure, the app can suggest a match. It shows you the original wording and the amount so you can check both before saving.
+
+1. Choose **Import deals → Extract statement → Load sample statement → Extract locally**. Compare the preview with the source. Accept it or close the dialog to discard it.
+2. To try the separate CSV workflow, reload the offline demo and import **examples/targets.csv**. Inspect the figures before accepting the batch. The offline build holds data in memory until reload. The API build saves accepted companies. Bookmarks and slider changes are session-only in both.
 
 ## Qwen review and the 1,000-document benchmark
 
@@ -56,13 +55,25 @@ In a separate full-document pilot, each model generated JSON from the same 20 su
 
 ### Optional live CPU inference
 
-Use the Python environment below. Install the optional runtime with `python -m pip install llama-cpp-python==0.3.38`. Place the [pinned Q4_K_M weights](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/blob/7dabda4d13d513e3e842b20f0d435c732f172cbe/qwen2.5-3b-instruct-q4_k_m.gguf) outside the repository. Review the model license before use. Start the server with the following command.
+Use the [Python environment described below](#run-the-api-locally). Install the optional runtime with `python -m pip install llama-cpp-python==0.3.38`. Place the [pinned Q4_K_M weights](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/blob/7dabda4d13d513e3e842b20f0d435c732f172cbe/qwen2.5-3b-instruct-q4_k_m.gguf) outside the repository. Review the model license before use. Start the server with the following command.
 
 ~~~sh
 DEALLENS_QWEN=/absolute/path/to/qwen2.5-3b-instruct-q4_k_m.gguf python -m uvicorn api:app --host 127.0.0.1 --port 8000
 ~~~
 
 The first unresolved label loads the verified model. Only normalized label text is passed to inference. The runtime is optional and runs without an API key. Use the single-process API for live testing. The supplied Compose stack uses saved predictions.
+
+## Build the dashboard from source
+
+Use Node 24. These commands build both versions of the dashboard and run the frontend tests. Open **web/DealLens.html** for the standalone version.
+
+~~~sh
+cd web
+npm ci
+npm run build
+npm test
+cd ..
+~~~
 
 ## Run the API locally
 
